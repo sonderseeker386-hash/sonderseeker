@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="format-detection" content="telephone=no">
+<title>SONDERSEEKER</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: #FAFAF8;
+  font-family: -apple-system, "Helvetica Neue", "PingFang SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+img {
+  display: block;
+  border: 0;
+}
+
+.page {
+  display: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  min-height: 100vh;
+}
+
+.page.active {
+  display: block;
+}
+
+.page.visible {
+  opacity: 1;
+}
+
+/* ===== 首页 ===== */
+
+.home-header {
+  text-align: center;
+  padding-top: 50px;
+  padding-bottom: 40px;
+}
+
+.home-header h1 {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  color: #333;
+  text-transform: uppercase;
+}
+
+.gallery-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 30px 12px;
+  padding: 0 16px;
+}
+
+.gallery-card {
+  width: calc((100% - 12px) / 2);
+  cursor: pointer;
+}
+
+.gallery-card .cover-wrap {
+  position: relative;
+  width: 100%;
+  padding-bottom: 133.33%;
+  overflow: hidden;
+}
+
+.gallery-card .cover-wrap img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: contrast(0.95) saturate(0.9) brightness(1.02);
+}
+
+.gallery-card .gallery-title {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #555;
+  text-align: left;
+  line-height: 1.4;
+}
+
+.home-footer {
+  text-align: center;
+  padding-top: 50px;
+  padding-bottom: 30px;
+  font-size: 11px;
+  color: #999;
+}
+
+/* ===== 详情页 ===== */
+
+.detail-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
+  background-color: #FAFAF8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.detail-nav .back-btn {
+  position: absolute;
+  left: 16px;
+  top: 0;
+  height: 50px;
+  line-height: 50px;
+  font-size: 18px;
+  color: #333;
+  cursor: pointer;
+  padding-right: 12px;
+  background: none;
+  border: none;
+  font-family: inherit;
+}
+
+.detail-nav .detail-title {
+  font-size: 15px;
+  color: #333;
+  font-weight: 400;
+}
+
+.photo-list {
+  padding: 70px 16px 30px;
+}
+
+.photo-list .photo-item {
+  margin-bottom: 12px;
+}
+
+.photo-list .photo-item:last-child {
+  margin-bottom: 0;
+}
+
+.photo-item .ratio-box {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.photo-item .ratio-box img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: contrast(0.95) saturate(0.9) brightness(1.02);
+  cursor: pointer;
+}
+
+/* ===== 全屏查看 ===== */
+
+.lightbox {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.95);
+  z-index: 200;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+}
+
+.lightbox.open {
+  display: flex;
+}
+
+.lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* ===== 懒加载占位 ===== */
+
+img[data-src] {
+  background-color: #EFEFED;
+}
+</style>
+</head>
+<body>
+
+<!-- 首页 -->
+<div id="page-home" class="page active visible">
+  <div class="home-header">
+    <h1>SONDERSEEKER</h1>
+  </div>
+  <div class="gallery-grid" id="galleryGrid"></div>
+  <div class="home-footer">© SONDERSEEKER</div>
+</div>
+
+<!-- 详情页 -->
+<div id="page-detail" class="page">
+  <nav class="detail-nav">
+    <button class="back-btn" id="backBtn">←</button>
+    <span class="detail-title" id="detailTitle"></span>
+  </nav>
+  <div class="photo-list" id="photoList"></div>
+</div>
+
+<!-- 全屏查看 -->
+<div class="lightbox" id="lightbox">
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<script>
+var galleries = [
+  {
+    id: 1,
+    title: "我的作品",
+    cover: "images/photo09.jpg",
+    photos: [
+      { url: "images/photo01.jpg", ratio: "4:3" },
+      { url: "images/photo02.jpg", ratio: "4:3" },
+      { url: "images/photo03.jpg", ratio: "4:3" },
+      { url: "images/photo04.jpg", ratio: "4:3" },
+      { url: "images/photo05.jpg", ratio: "3:4" },
+      { url: "images/photo06.jpg", ratio: "4:3" },
+      { url: "images/photo07.jpg", ratio: "4:3" },
+      { url: "images/photo08.jpg", ratio: "3:4" },
+      { url: "images/photo09.jpg", ratio: "3:4" },
+      { url: "images/photo10.jpg", ratio: "3:4" }
+    ]
+  },
+  {
+    id: 2,
+    title: "花与少女",
+    cover: "https://picsum.photos/id/106/400/533",
+    photos: [
+      { url: "https://picsum.photos/id/106/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/107/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/108/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/109/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/110/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/111/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/112/400/533", ratio: "3:4" }
+    ]
+  },
+  {
+    id: 3,
+    title: "海边午后",
+    cover: "https://picsum.photos/id/141/400/533",
+    photos: [
+      { url: "https://picsum.photos/id/141/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/142/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/143/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/144/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/145/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/146/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/147/400/533", ratio: "3:4" }
+    ]
+  },
+  {
+    id: 4,
+    title: "日常碎片",
+    cover: "https://picsum.photos/id/180/400/533",
+    photos: [
+      { url: "https://picsum.photos/id/180/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/181/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/182/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/183/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/184/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/188/400/533", ratio: "3:4" }
+    ]
+  },
+  {
+    id: 5,
+    title: "窗边时光",
+    cover: "https://picsum.photos/id/200/400/533",
+    photos: [
+      { url: "https://picsum.photos/id/200/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/201/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/202/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/203/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/204/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/206/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/208/533/400", ratio: "4:3" }
+    ]
+  },
+  {
+    id: 6,
+    title: "夏日微风",
+    cover: "https://picsum.photos/id/219/400/533",
+    photos: [
+      { url: "https://picsum.photos/id/219/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/220/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/221/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/222/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/223/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/225/400/533", ratio: "3:4" },
+      { url: "https://picsum.photos/id/227/533/400", ratio: "4:3" },
+      { url: "https://picsum.photos/id/228/400/533", ratio: "3:4" }
+    ]
+  }
+];
+
+(function() {
+  var homeScrollY = 0;
+  var pageHome = document.getElementById('page-home');
+  var pageDetail = document.getElementById('page-detail');
+  var galleryGrid = document.getElementById('galleryGrid');
+  var photoList = document.getElementById('photoList');
+  var detailTitle = document.getElementById('detailTitle');
+  var backBtn = document.getElementById('backBtn');
+  var lightbox = document.getElementById('lightbox');
+  var lightboxImg = document.getElementById('lightboxImg');
+
+  function renderHome() {
+    var html = '';
+    for (var i = 0; i < galleries.length; i++) {
+      var g = galleries[i];
+      html += '<div class="gallery-card" data-id="' + g.id + '">'
+        + '<div class="cover-wrap">'
+        + '<img data-src="' + g.cover + '" alt="' + g.title + '">'
+        + '</div>'
+        + '<div class="gallery-title">' + g.title + '</div>'
+        + '</div>';
+    }
+    galleryGrid.innerHTML = html;
+    observeImages(galleryGrid);
+  }
+
+  function renderDetail(gallery) {
+    detailTitle.textContent = gallery.title;
+    var html = '';
+    for (var j = 0; j < gallery.photos.length; j++) {
+      var p = gallery.photos[j];
+      var pb = p.ratio === '4:3' ? '75%' : '133.33%';
+      html += '<div class="photo-item">'
+        + '<div class="ratio-box" style="padding-bottom:' + pb + '">'
+        + '<img data-src="' + p.url + '" alt="">'
+        + '</div>'
+        + '</div>';
+    }
+    photoList.innerHTML = html;
+    observeImages(photoList);
+  }
+
+  function showPage(show, hide) {
+    hide.classList.remove('visible');
+    setTimeout(function() {
+      hide.classList.remove('active');
+      show.classList.add('active');
+      requestAnimationFrame(function() {
+        show.classList.add('visible');
+      });
+    }, 200);
+  }
+
+  function goDetail(id) {
+    var gallery = null;
+    for (var i = 0; i < galleries.length; i++) {
+      if (galleries[i].id === id) { gallery = galleries[i]; break; }
+    }
+    if (!gallery) return;
+    homeScrollY = window.pageYOffset || document.documentElement.scrollTop;
+    renderDetail(gallery);
+    showPage(pageDetail, pageHome);
+    setTimeout(function() { window.scrollTo(0, 0); }, 210);
+  }
+
+  function goHome() {
+    showPage(pageHome, pageDetail);
+    setTimeout(function() { window.scrollTo(0, homeScrollY); }, 210);
+  }
+
+  galleryGrid.addEventListener('click', function(e) {
+    var card = e.target;
+    while (card && !card.classList.contains('gallery-card')) {
+      card = card.parentElement;
+    }
+    if (card) {
+      goDetail(parseInt(card.getAttribute('data-id'), 10));
+    }
+  });
+
+  backBtn.addEventListener('click', goHome);
+
+  photoList.addEventListener('click', function(e) {
+    if (e.target.tagName === 'IMG' && e.target.src) {
+      lightboxImg.src = e.target.src;
+      lightbox.classList.add('open');
+    }
+  });
+
+  lightbox.addEventListener('click', function() {
+    lightbox.classList.remove('open');
+    lightboxImg.src = '';
+  });
+
+  var observer = null;
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver(function(entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) {
+          var img = entries[i].target;
+          img.src = img.getAttribute('data-src');
+          img.removeAttribute('data-src');
+          observer.unobserve(img);
+        }
+      }
+    }, { rootMargin: '200px 0px' });
+  }
+
+  function observeImages(container) {
+    var imgs = container.querySelectorAll('img[data-src]');
+    for (var i = 0; i < imgs.length; i++) {
+      if (observer) {
+        observer.observe(imgs[i]);
+      } else {
+        imgs[i].src = imgs[i].getAttribute('data-src');
+        imgs[i].removeAttribute('data-src');
+      }
+    }
+  }
+
+  renderHome();
+})();
+</script>
+</body>
+</html>
